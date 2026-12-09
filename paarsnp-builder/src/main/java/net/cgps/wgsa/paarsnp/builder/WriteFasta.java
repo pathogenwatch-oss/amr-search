@@ -11,8 +11,9 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.nio.file.StandardOpenOption;
+import java.util.Map;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 public class WriteFasta implements Consumer<LibraryReader.LibraryDataAndSequences> {
 
@@ -38,12 +39,16 @@ public class WriteFasta implements Consumer<LibraryReader.LibraryDataAndSequence
       throw new RuntimeException("Unable to serialise to " + libraryFile, e);
     }
 
-    final MakeBlastDB makeBlastDB = new MakeBlastDB(this.outputDirectory);
+    final var genes = libraryDataAndSequences.getPaarsnpLibrary().getGenes();
+    final String fasta = libraryDataAndSequences.getSequences().entrySet().stream()
+        .filter(sequence -> genes.containsKey(sequence.getKey()))
+        .map(Map.Entry::getValue)
+        .collect(Collectors.joining());
 
     try {
-      if (!libraryDataAndSequences.getSequences().isEmpty()) {
-        Files.write(snparFastaFile, String.join("", libraryDataAndSequences.getSequences().values()).getBytes(), StandardOpenOption.CREATE);
-        makeBlastDB.accept(snparLibraryName, snparFastaFile);
+      if (!fasta.isEmpty()) {
+        Files.writeString(snparFastaFile, fasta);
+        new MakeBlastDB(this.outputDirectory).accept(snparLibraryName, snparFastaFile);
       }
     } catch (final IOException e) {
       throw new RuntimeException(e);

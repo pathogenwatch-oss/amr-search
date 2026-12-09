@@ -36,11 +36,15 @@ public class FilterByIndividualThresholds implements Predicate<BlastMatch> {
 
   @Override
   public boolean test(final BlastMatch match) {
-    this.logger.debug("Filtering {}", match.getBlastSearchStatistics().getRefId());
-    this.logger.debug("{} {} coverage", match.getBlastSearchStatistics().getRefId(), this.coverageThresholds.get(match.getBlastSearchStatistics().getRefId()));
-    this.logger.debug("{} {} pid", match.getBlastSearchStatistics().getRefId(), this.pidThresholds.get(match.getBlastSearchStatistics().getRefId()));
-    return this.coverageThresholds.get(match.getBlastSearchStatistics().getRefId()) <= match.calculateCoverage()
-        &&
-        this.pidThresholds.get(match.getBlastSearchStatistics().getRefId()) <= match.getBlastSearchStatistics().getPid();
+    final var statistics = match.getBlastSearchStatistics();
+    final String referenceId = statistics.getRefId();
+    final Float coverage = this.coverageThresholds.get(referenceId);
+    final Float pid = this.pidThresholds.get(referenceId);
+    if (coverage == null || pid == null) {
+      this.logger.debug("Ignoring reference {} without threshold metadata", referenceId);
+      return false;
+    }
+    this.logger.debug("Filtering {} with coverage threshold {} and identity threshold {}", referenceId, coverage, pid);
+    return coverage <= match.calculateCoverage() && pid <= statistics.getPid();
   }
 }
