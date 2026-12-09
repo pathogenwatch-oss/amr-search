@@ -28,9 +28,7 @@ public class PaarsnpMain {
     final CommandLineParser parser = new DefaultParser();
 
     if (args.length == 0) {
-      final HelpFormatter formatter = new HelpFormatter();
-      formatter.setWidth(200);
-      formatter.printHelp("java -jar paarsnp.jar <options>", options);
+      printUsage(options);
       System.exit(1);
     }
 
@@ -38,7 +36,10 @@ public class PaarsnpMain {
     try {
       commandLine = parser.parse(options, args);
     } catch (final ParseException e) {
-      throw new RuntimeException(e);
+      System.err.println(e.getMessage());
+      printUsage(options);
+      System.exit(1);
+      return;
     }
 
     final ch.qos.logback.classic.Logger rootLogger = (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME);
@@ -84,12 +85,18 @@ public class PaarsnpMain {
     System.exit(0);
   }
 
+  private static void printUsage(final Options options) {
+    final HelpFormatter formatter = new HelpFormatter();
+    formatter.setWidth(200);
+    formatter.printHelp("java -jar paarsnp.jar <options>", options);
+  }
+
   private static Options myOptions() {
 
     // Required
     final Option speciesOption = Option.builder("s").longOpt("species").hasArgs().argName("NCBI taxonomy numeric code").desc("Required: NCBI taxonomy numberic code for query species. e.g. 1280 for Staph. aureus. More than one code can be provided, paarsnp will use the first that matches a library.").required().build();
+    final Option assemblyListOption = Option.builder("i").longOpt("input").hasArg().argName("Assembly file(s)").desc("Required: Assembly file or directory. If a directory is provided then all FASTAs (.fna, .fa, .fasta) are searched.").required().build();
     // Optional
-    final Option assemblyListOption = Option.builder("i").longOpt("input").hasArg().argName("Assembly file(s)").desc("If a directory is provided then all FASTAs (.fna, .fa, .fasta) are searched.").build();
     final Option resourceDirectoryOption = Option.builder("d").longOpt("database-directory").hasArg().argName("Database directory").desc("Location of the BLAST databases and resources for .").build();
     final Option logLevel = Option.builder("l").longOpt("log-level").hasArg().argName("Logging level").desc("INFO, DEBUG etc").build();
     final Option outputOption = Option.builder("o").longOpt("outfile").argName("Create output file").desc("Use this flag if you want the result written to STDOUT rather than file.").build();
