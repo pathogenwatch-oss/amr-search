@@ -135,8 +135,9 @@ public class PaarsnpMain {
   private Optional<String> selectLibrary(final String resourceDirectory, final String[] taxonIds) {
     final Map<String, String> taxonIdMap = this.readTaxonIdMap(resourceDirectory);
     for (final String id : taxonIds) {
-      if (taxonIdMap.containsKey(id)) {
-        return Optional.of(taxonIdMap.get(id));
+      final String libraryId = taxonIdMap.get(id);
+      if (libraryId != null && Files.isRegularFile(Paths.get(resourceDirectory, libraryId + Constants.JSON_APPEND))) {
+        return Optional.of(libraryId);
       }
     }
     return Optional.empty();

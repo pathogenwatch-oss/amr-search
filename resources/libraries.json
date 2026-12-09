@@ -2,9 +2,5 @@
   {
     "source": "PUBLIC",
     "version": "0.0.20"
-  },
-  {
-    "source": "TESTING",
-    "version": "0.0.10"
   }
 ]

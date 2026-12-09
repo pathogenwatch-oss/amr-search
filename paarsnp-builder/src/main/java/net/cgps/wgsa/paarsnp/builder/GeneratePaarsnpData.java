@@ -9,7 +9,6 @@ import java.io.IOException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Map;
@@ -24,29 +23,27 @@ public class GeneratePaarsnpData implements Function<LibraryMetadata, Collection
 
   private final Logger logger = LoggerFactory.getLogger(GeneratePaarsnpData.class);
 
-  private final Path archivesDirectory;
+  private final Path libraryPath;
 
-  public GeneratePaarsnpData(final Path archivesDirectory) {
-    this.archivesDirectory = archivesDirectory;
+  public GeneratePaarsnpData(final Path libraryPath) {
+    this.libraryPath = libraryPath;
   }
 
   @Override
   public Collection<LibraryReader.LibraryDataAndSequences> apply(final LibraryMetadata libraryMetadata) {
 
-    final Path libraryPath = LibraryMetadata.Source.PUBLIC == libraryMetadata.getSource() ? Paths.get(this.archivesDirectory.toString(), "amr-libraries") : Paths.get(this.archivesDirectory.toString(), "amr-test-libraries");
-
-    if (!Files.exists(libraryPath)) {
-      throw new RuntimeException(libraryPath.toString() + " does not exist.");
+    if (!Files.exists(this.libraryPath)) {
+      throw new RuntimeException(this.libraryPath + " does not exist.");
     }
 
     final Map<String, AntimicrobialAgent> antimicrobialDb = new AntimicrobialDbReader()
-        .apply(libraryPath)
+        .apply(this.libraryPath)
         .stream()
         .collect(Collectors.toMap(AntimicrobialAgent::getKey, Function.identity()));
 
     final Collection<LibraryReader.LibraryDataAndSequences> libraries = new ArrayList<>();
 
-    try (final DirectoryStream<Path> dbStream = Files.newDirectoryStream(libraryPath, SPECIES_FOLDER_FILTER)) {
+    try (final DirectoryStream<Path> dbStream = Files.newDirectoryStream(this.libraryPath, SPECIES_FOLDER_FILTER)) {
 
       dbStream.forEach(tomlPath -> {
 
@@ -63,7 +60,7 @@ public class GeneratePaarsnpData implements Function<LibraryMetadata, Collection
       });
 
     } catch (final IOException e) {
-      this.logger.info("Failed to read input database in {}", libraryPath.toString());
+      this.logger.info("Failed to read input database in {}", this.libraryPath);
       throw new RuntimeException(e);
     }
 

@@ -2,7 +2,7 @@
 
 ## About
 
-AMRsearch is primary tool used by Pathogenwatch to genotype and infer AMR resistance phenotype from assembled microbial
+AMRsearch is the primary tool used by Pathogenwatch to genotype and infer antimicrobial resistance phenotypes from assembled microbial
 genomes.
 For each supported species an in-house library of genotypes and inferred phenotypes has been curated in collaboration
 with community experts.
@@ -13,28 +13,44 @@ Resistance can also be classed as "Intermediate" or "Resistant" (i.e "S/I/R").
 
 ## Quick start
 
-_Install & run with Docker in a terminal_
-`--network=host` is required for maven to access the internet (e.g. to fetch licenses).
+### Using prebuilt Docker images
+
+These commands use the public `pathogensurveillance/amrsearch` repository on Docker Hub.
+Run them from the directory containing `my_typhi_genome.fa`.
+The full image takes a taxonomy code through `-s`. The Typhi image sets `TAXID=90370` and supplies `-s` automatically.
+
+```shell
+docker run --rm -v "$PWD:/data" pathogensurveillance/amrsearch:3.1.3_0.0.24 -i my_typhi_genome.fa -s 90370
+docker run --rm -v "$PWD:/data" pathogensurveillance/amrsearch:3.1.3_0.0.24_90370 -i my_typhi_genome.fa
 ```
-git clone --recursive --depth=1 -b main https://github.com/pathogenwatch-oss/amr-search
+
+### Building one Docker image
+
+Building from source checks out the public AMR library submodule directly into `libraries/`.
+The Docker build uses BuildKit and downloads BLAST and Maven dependencies.
+
+```shell
+git clone --recurse-submodules https://github.com/pathogenwatch-oss/amr-search.git
 cd amr-search
-docker build --rm --pull --network=host -t amrsearch .
+docker build -t amrsearch .
 cd ~/path/to/my/genomes
-docker run --rm -v $PWD:/data amrsearch -i my_typhi_genome.fa -s 90370
+docker run --rm -v "$PWD:/data" amrsearch -i my_typhi_genome.fa -s 90370
 ```
 
-- `my_typhi_genome.fa`: FASTA file of (e.g.) Typhi assembly in local directory.
-- `93070`: species code for Typhi.
+### Building all the images
 
-### Internal devs only
-Note: 
-- Remove `--depth=1 -b main` from the clone command.
-- Between steps 2 & 3, Replace the git remote submodules URLS with the internal links.
-```
-git submodule set-url -- libraries/amr-libraries https://github.com/pathogenwatch/amr-libraries
-git submodule set-url -- libraries/amr-test-libraries https://github.com/pathogenwatch/amr-test-libraries
-```
+From the source checkout, run `./build.sh` to build the full image and one image per species code in the public AMR library.
+The full image includes all schemes and leaves `TAXID` empty. Species images include their own scheme and set `TAXID` to the corresponding code.
+These images reuse the Maven build layer when the source and libraries are unchanged.
 
+The default repository is `pathogensurveillance/amrsearch`. The script combines the application version from `pom.xml` with the public AMR library's Git tag or, for an untagged commit, its short commit hash. For example, the full image has tag `3.1.3_0.0.24` and the Typhi image has tag `3.1.3_0.0.24_90370`.
+
+Use `--image-base` with a repository name without a tag to build under your own namespace. To publish the images, sign in to the registry with write access and add `--push`. The script pushes after all builds succeed.
+
+```shell
+./build.sh --image-base my-org/amrsearch
+./build.sh --image-base registry.example.com:5000/my-team/amrsearch --push
+```
 
 ## Useful Links
 
@@ -42,9 +58,9 @@ git submodule set-url -- libraries/amr-test-libraries https://github.com/pathoge
 
 [Getting Started](#in-depth)
 
-[Building With Docker](#running--installing-with-docker--recommended-)
+[Building With Docker](#building-one-docker-image)
 
-[Building Without Docker](#running-directly)
+[Building Without Docker](#from-scratch)
 
 [Output Format](#output-format)
 
@@ -54,172 +70,95 @@ git submodule set-url -- libraries/amr-test-libraries https://github.com/pathoge
 
 ## Current Species
 
+The public AMR library provides the following schemes and species-specific image tags.
+
 | Species                      | NCBI Code |
 |------------------------------|-----------|
 | _Neisseria gonorrhoeae_      | 485       |
 | _Staphylococcus aureus_      | 1280      |
 | _Salmonella_ Typhi           | 90370     |
 | _Streptococcus pneumoniae_   | 1313      |
-| _Klebisiella_                | 570       |
-| _Escherichia_                | 561       |
-| _Mycobacterium tuberculosis_ | 1773      |
+| _Klebsiella_                 | 570       |
+| _Klebsiella pneumoniae_      | 573       |
+| _Enterococcus faecium_       | 1352      |
 | _Candida auris_              | 498019    |
 | _Vibrio cholerae_            | 666       |
 | _Campylobacter_              | 194       |
 
 ## In depth
 
-AMRsearch can be run in several ways and a fully automated build is provided. 
-See instructions below for building AMRsearch with or without Docker
-
-It's also possible extend the current AMR libraries or to generate your own AMR libraries to use in AMRsearch (e.g. for
-currently unsupported species).
-
-### Running & Installing with Docker (recommended)
-
-Using Docker takes care of installing dependencies & setting up the databases. It should also run on Windows, Linux &
-macOS, though Windows is not directly tested or supported.
-
-To create and install the docker image follow the instructions provided [above](#quick-start).
-
 ### From Scratch
 
-If you want to run AMRsearch without Docker, add to or modify the AMRsearch databases, or use an altered version of the
-code, follow the instructions below to build AMRsearch with or without Docker.
+To build and run AMRsearch without Docker, install Git, Maven, a JDK (the Docker build uses JDK 21), and NCBI BLAST+.
+Make sure `makeblastdb` and `blastn` are on `PATH` and initialise the public AMR library submodule.
 
-Building AMRsearch and creating the BLAST databases is automatic using Maven. The Docker process actually runs the Maven
-configuration within a container to generate the AMRsearch container.
-
-Requires:
-
-* git, maven, java 8, makeblastdb (on $PATH)
-
-Optional:
-
-* blastn on $PATH (for running the unit tests)
-
-```
-git clone --recursive --depth=1 https://github.com/pathogenwatch-oss/amr-search
-cd amr-search
-mvn -Dmaven.test.skip=true install
-# (or leave out -Dmaven.test.skip=true if blastn is available)
+```shell
+mvn clean verify
+cp resources/taxid.map build/databases/
 ```
 
-This will configure the BLAST databases and resources that AMRsearch needs.
-
-At this point you can use [Docker](#running-with-docker) or run it directly from the [terminal](#running-directly).
-
-To create the AMRsearch runner container, run:
-
-1. cd build
-2. docker build -t amrsearch --network=host -f DockerFile .
-
-#### From Scratch In Depth
-
-The build process runs two internal scripts.
-
-1. `external-fetcher` fetches external resources, such as ResFinder.
-2. `paarsnp-builder` runs makeblastdb and assembles the internal database from the files in `build/resources`
-
-* The Maven configuration automates running these scripts, while the Docker configuration provides a reliable
-  environment to run them in.
-* To completely remove Docker, and run as a usual JAVA programme, comment out the spotify docker-maven plugin in
-  the `pom.xml` files.
+Run those commands from the repository root. Maven builds `build/paarsnp.jar` and runs the library builder to populate `build/databases`.
 
 ### Running with Docker
 
-Usage
------
+Run AMRsearch on a single Salmonella _Typhi_ FASTA file in the local directory. The command writes
+`{assembly}_paarsnp.jsn` beside the input file.
 
-To run AMRsearch on a single Salmonella _Typhi_ FASTA file in the local directory using the container. An output
-file `{assembly}_amrsearch.jsn` is created.
-
-`docker run --rm -v $PWD:/data amrsearch -i assembly.fa -s 90370`
+`docker run --rm -v "$PWD:/data" amrsearch -i assembly.fa -s 90370`
 
 To run AMRsearch on all FASTA files in the local directory, with an output file for each one:
 
-`docker run --rm -v $PWD:/data amrsearch -i . -s 90370`
+`docker run --rm -v "$PWD:/data" amrsearch -i . -s 90370`
 
-To provide multiple taxonomic levels (e.g. genus & species) use `-s` for each. AMRsearch will choose the most precise
-level it has a library for:
+To supply multiple taxonomy codes, use `-s` for each and put the preferred code first. AMRsearch selects the first code that maps to an installed scheme.
 
-`docker run --rm -v $PWD:/data amrsearch -i . -s 570 -s 573`
+`docker run --rm -v "$PWD:/data" amrsearch -i . -s 573 -s 570`
 
 If the FASTA folder is in a different directory you can mount it to docker as below.
 
 `docker run --rm -v /full/path/to/FASTAS/:/data amrsearch -i . -s 90370`
 
-NB "/data" is a protected folder for AMRsearch, and is normally used to mount the local drive.
+`/data` is the container's working directory. Pass AMRsearch's `-i` after the image name.
 
 To get the results to STDOUT rather than file:
 
-`docker run --rm -v $PWD:/data amrsearch -i assembly.fa -s 90370 -o`
+`docker run --rm -v "$PWD:/data" amrsearch -i assembly.fa -s 90370 -o`
 
-NB not pretty printed, one record per line
+AMRsearch writes one compact JSON record per line to standard output.
 
 ### Running Directly
 
-* The JAR file is `build/paarsnp.runner.jar` and can be moved anywhere. It assumes the database directory is in the same
-  directory, but this can be specified with the `-d` command line option.
-* Get options and help: `java -jar paarsnp.jar`
-* e.g. A _Staphylococcus aureus_ assembly `java -jar paarsnp.jar -i saureus_assembly.fa -s 1280`
+Run these commands from the repository root after building with Maven.
+
+```shell
+java -jar build/paarsnp.jar
+java -jar build/paarsnp.jar -d build/databases -i saureus_assembly.fa -s 1280
+```
 
 ### Output Format
 
-Currently only a JSON output is supported.
+AMRsearch returns JSON. The `resistanceProfile` field lists each antimicrobial's predicted state and the associated determinants and rules. The `acquired` and `variants` fields summarise detected genes and variants. Detailed BLAST results are in `matches`, and the `library` field identifies the scheme used.
 
-#### JSON
-
-A complete example of the JSON format can be found in [here](/examples/output.jsn)
-
-The key field of interest to most will be the `resistanceProfile` field. For each antibiotic, the resistance state (
-e.g. `RESISTANT`) and resistance groups that have been found are listed.
-
-The individual results and detailed BLAST data can be found in the `paarResult` & `searchResult` fields.
-
-```
-{
-      "resistanceState": "RESISTANT",
-      "resistanceSets": [
-        {
-          "effect": "RESISTANT",
-          "resistanceSetName": "TEM-1",
-          "agents": [
-            "AMP"
-          ],
-          "elementIds": [
-            "TEM-1"
-          ],
-          "modifiers": {}
-        }
-      ],
-      "agent": {
-        "name": "AMP",
-        "name": "Ampicillin",
-        "type": "Beta-lactam"
-      }
-    },
-```
+See the [example JSON output](examples/s_aureus_paarsnp.jsn).
 
 ### Extending AMRsearch
 
-To use your own AMR libraries, the simplest way is to modify the files in the [libraries](folder).
+To use your own AMR libraries, start with the files in the [libraries directory](libraries).
 
 Each species has a plain text TOML file that defines the resistance genes and SNPs. Current species can be
 extended by modifying the files, while new species can be added by creating a new TOML file.
 
-Then run one of the build processes described  the [In depth](#in-depth) section to generate the required inputs &
-BLAST databases for AMRsearch. Alternatively, you can run the database builder directly (
-e.g.):
-`java -jar build/paarsnp-builder.jar -i build/resources -o build/databases`.
+Rebuild AMRsearch to generate the databases. If you already have the builder JAR, run it directly from the repository root.
 
-Full documentation on the file formats can be found in the [linked documentation](/docs/INPUT_FORMATS.md)
+```shell
+java -jar build/paarsnp-builder.jar -r resources -l libraries -o build/databases
+cp resources/taxid.map build/databases/
+```
+
+See the [input format documentation](docs/INPUT_FORMATS.md).
 
 ### Contributing to AMRsearch
 
-The "best" way to contribute new resistance genes and SNPs to PAARSNP is to edit the files in
-the [resources folder](/resources), and then submit a pull request. Use the instructions
-in [Extending AMRsearch](#extending-AMRsearch) and the [linked documentation](/docs/INPUT_FORMATS.md) to add and test the
-new resistance markers.
+To propose changes to a public scheme, open an issue or pull request in the [public AMR library repository](https://github.com/pathogenwatch/amr-libraries).
 
 Alternatively, create a GitHub issue with the request or contact the CGPS directly.
