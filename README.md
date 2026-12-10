@@ -20,8 +20,8 @@ Run them from the directory containing `my_typhi_genome.fa`.
 The full image takes a taxonomy code through `-s`. The Typhi image sets `TAXID=90370` and supplies `-s` automatically.
 
 ```shell
-docker run --rm -v "$PWD:/data" pathogensurveillance/amrsearch:3.2.0_0.0.24 -i my_typhi_genome.fa -s 90370
-docker run --rm -v "$PWD:/data" pathogensurveillance/amrsearch:3.2.0_0.0.24_90370 -i my_typhi_genome.fa
+docker run --rm -v "$PWD:/data" pathogensurveillance/amrsearch:3.2.1_0.0.24 -i my_typhi_genome.fa -s 90370
+docker run --rm -v "$PWD:/data" pathogensurveillance/amrsearch:3.2.1_0.0.24_90370 -i my_typhi_genome.fa
 ```
 
 ### Building one Docker image
@@ -43,7 +43,7 @@ From the source checkout, run `./build.sh` to build the full image and one image
 The full image includes all schemes and leaves `TAXID` empty. Species images include their own scheme and set `TAXID` to the corresponding code.
 These images reuse the Maven build layer when the source and libraries are unchanged.
 
-The default repository is `pathogensurveillance/amrsearch`. The script combines the application version from `pom.xml` with the public AMR library's Git tag or, for an untagged commit, its short commit hash. For example, the full image has tag `3.2.0_0.0.24` and the Typhi image has tag `3.2.0_0.0.24_90370`.
+The default repository is `pathogensurveillance/amrsearch`. The script combines the application version from `pom.xml` with the public AMR library's Git tag or, for an untagged commit, its short commit hash. For example, the full image has tag `3.2.1_0.0.24` and the Typhi image has tag `3.2.1_0.0.24_90370`.
 
 Use `--image-base` with a repository name without a tag to build under your own namespace. To publish the images, sign in to the registry with write access and add `--push`. The script pushes after all builds succeed.
 
