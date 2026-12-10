@@ -1,4 +1,4 @@
 [submodule "libraries/amr-libraries"]
 	path = libraries
-	url = https://github.com/pathogenwatch/amr-libraries
+	url = ../amr-libraries.git
 	branch = main

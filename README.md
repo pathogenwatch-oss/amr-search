@@ -159,6 +159,6 @@ See the [input format documentation](docs/INPUT_FORMATS.md).
 
 ### Contributing to AMRsearch
 
-To propose changes to a public scheme, open an issue or pull request in the [public AMR library repository](https://github.com/pathogenwatch/amr-libraries).
+To propose changes to a public scheme, open an issue or pull request in the [public AMR library repository](https://github.com/pathogenwatch-oss/amr-libraries).
 
 Alternatively, create a GitHub issue with the request or contact the CGPS directly.
